@@ -1,102 +1,126 @@
-# Backend Developer Internship Assignment
+# Professional Full-Stack E-Commerce API & Dashboard
 
-This project implements a scalable REST API with Authentication & Role-Based Access using Node.js, Express, and TypeScript, along with a modern Frontend UI built with Next.js and Tailwind CSS.
+A production-ready, highly scalable full-stack application featuring a modular Node.js/Express backend and a modern Next.js 16 frontend. This project demonstrates advanced architectural patterns, robust security, and cloud-native practices.
 
-## Features
+---
 
-- **Backend**:
-  - User Registration & Login (JWT Authentication)
-  - Role-Based Access Control (User vs Admin)
-  - Product CRUD Operations (Protected Routes)
-  - MongoDB Database Integration
-  - Secure Password Hashing (Bcrypt)
-  - Input Validation (Zod)
+## 🚀 Tech Stack
 
-- **Frontend**:
-  - Modern, Responsive UI (Next.js 13+ App Router, Tailwind CSS)
-  - Authentication Flow (Login, Register, Logout)
-  - Protected Dashboard
-  - Product Management (Create, Read, Delete)
+### **Backend (Core API)**
+- **Runtime**: Node.js with TypeScript
+- **Framework**: Express.js (v4.x for maximum middleware compatibility)
+- **Database**: MongoDB with Mongoose ODM
+- **Caching**: Redis (via `ioredis`) for high-performance data retrieval
+- **Validation**: Zod (Schema-based request validation)
+- **Security**: JWT (Access/Refresh Token flow), Bcryptjs, Helmet, Mongo-Sanitize, Rate-Limiting
+- **Documentation**: Swagger/OpenAPI 3.0
 
-## Project Structure
+### **Frontend (Admin Dashboard)**
+- **Framework**: Next.js 16 (App Router, React 19)
+- **Styling**: Tailwind CSS v4 (Modern, high-performance styling)
+- **Icons**: Lucide React
+- **State Management**: React Context API (Auth Provider)
+- **HTTP Client**: Axios with interceptors for automatic token handling and response unwrapping
 
-- `server/`: Backend API (Node.js/Express)
-- `client/`: Frontend App (Next.js)
+### **Infrastructure & DevOps**
+- **Containerization**: Docker (Multi-stage builds for optimized image sizes)
+- **Orchestration**: Docker Compose
+- **Services**: Client, Server, MongoDB (with Auth), Redis (with Persistence)
 
-## Setup & (Local) Installation
+---
+
+## ✨ Key Features
+
+### 🛡️ Advanced Authentication System
+- **Double-Token Strategy**: 15-minute Access Tokens + 7-day Refresh Tokens.
+- **Secure Storage**: Refresh tokens are stored in **HttpOnly, SameSite=Strict** cookies to mitigate XSS and CSRF attacks.
+- **Automatic Interceptors**: Client-side interceptors handle 401 errors, token rotation, and standardized response unwrapping.
+
+### ⚡ Performance & Scalability
+- **Redis Caching**: Smart caching for product listings. Cache is automatically invalidated on POST/PUT/DELETE operations.
+- **DB Indexing**: Optimized MongoDB queries with indexing on frequently queried fields like `Product.user`.
+- **Rate Limiting**: Protects against Brute-Force and DoS via `express-rate-limit`.
+
+### 👥 Role-Based Access Control (RBAC)
+- **Admin Role**: Full access to Product CRUD and User Management (List/Delete).
+- **User Role**: Read-only access to products and personal profile management.
+- **Protected Routes**: Middleware-level authorization for sensitive endpoints.
+
+---
+
+## 🛠️ Getting Started
 
 ### Prerequisites
-- Node.js (v18+)
-- MongoDB (Running locally or MongoDB Atlas URI)
+- Docker & Docker Compose
+- Node.js v18+ (if running locally without Docker)
 
-### 1. Backend Setup
+### 1. Fast Track (Docker Compose)
+The easiest way to see the full architecture in action.
 
-1.  Navigate to the `server` directory:
-    ```bash
-    cd server
-    ```
-2.  Install dependencies:
-    ```bash
-    npm install
-    ```
-3.  Configure Environment Variables:
-    - Create a `.env` file in the `server` root (already created if you used this setup).
-    - Ensure `MONGO_URI` points to your MongoDB instance.
-    - Default `.env`:
-      ```env
-      PORT=5000
-      MONGO_URI=mongodb://localhost:27017/internship_assignment
-      JWT_SECRET=supersecretkey_change_me_in_production
-      NODE_ENV=development
-      ```
-4.  **Create Admin User** (Optional but recommended for testing):
-    ```bash
-    npm run seed
-    ```
-    - Creates an admin user: `admin@example.com` / `admin123`
+```bash
+# 1. Clone and navigate to the project
+cd backend-internship-20-feb
 
-5.  Build and Start the server:
-    ```bash
-    npm run build
-    npm start
-    ```
-    - Server runs on `http://localhost:5000`.
+# 2. Build and start all services (Client, Server, Mongo, Redis)
+docker-compose up --build
+```
 
-### 2. Frontend Setup
+### 2. Initializing Admin Data
+Once the containers are running, seed the database with an admin account:
 
-1.  Navigate to the `client` directory:
-    ```bash
-    cd client
-    ```
-2.  Install dependencies:
-    ```bash
-    npm install
-    ```
-3.  Build and Start the client:
-    ```bash
-    npm run build
-    npm start
-    ```
-    - Client runs on `http://localhost:3000`.
+```bash
+docker exec -it backend-internship-20-feb-server-1 npm run seed:prod
+```
+- **Admin Email**: `admin@example.com`
+- **Password**: `admin123`
 
-## API Documentation
+---
 
-### Auth
-- **POST** `/api/v1/auth/register`
-  - Body: `{ "name": "John", "email": "john@example.com", "password": "password123" }`
-- **POST** `/api/v1/auth/login`
-  - Body: `{ "email": "john@example.com", "password": "password123" }`
+## 📡 API Documentation
 
-### Products
-- **GET** `/api/v1/products` (Public)
-- **GET** `/api/v1/products/:id` (Public)
-- **POST** `/api/v1/products` (Admin Only)
-  - Headers: `Authorization: Bearer <token>`
-  - Body: `{ "name": "Product 1", "description": "Desc", "price": 100, "category": "Tech", "stock": 10 }`
-- **PUT** `/api/v1/products/:id` (Admin Only)
-- **DELETE** `/api/v1/products/:id` (Admin Only)
+The API is fully documented with Swagger. Once the server is running, visit:
+👉 **`http://localhost:5000/api-docs`**
 
-## Notes
+### **Primary Endpoints**
+| Method | Endpoint | Description | Access |
+| :--- | :--- | :--- | :--- |
+| POST | `/api/v1/auth/register` | Create a new user | Public |
+| POST | `/api/v1/auth/login` | Login & receive tokens | Public |
+| POST | `/api/v1/auth/refresh` | Rotate access token | Public (Cookie) |
+| GET | `/api/v1/products` | List all products | Public (Cached) |
+| POST | `/api/v1/products` | Create a product | Admin |
+| GET | `/api/v1/admin/users` | List all users | Admin |
 
-- **Admin Access**: Login with `admin@example.com` / `admin123` (after running `npm run seed`) to access Product Create/Delete features.
-- Any other registered user will have read-only access to products.
+---
+
+## 🔒 Security Measures
+- **NoSQL Injection**: Requests are sanitized via `express-mongo-sanitize`.
+- **Header Security**: `helmet` is configured to set secure HTTP headers.
+- **Password Safety**: Salted hashing using `bcryptjs`.
+- **Input Integrity**: Every request body is validated against a strict Zod schema before hitting the controllers.
+- **Database Auth**: MongoDB is configured with root authentication for production readiness.
+
+---
+
+## 📂 Project Structure
+```text
+.
+├── client/                 # Next.js Frontend
+│   ├── app/                # App Router (Pages & Layouts)
+│   ├── components/         # UI Components (Tailwind v4)
+│   └── context/            # Auth Management
+├── server/                 # Express Backend
+│   ├── src/
+│   │   ├── config/         # DB, Redis, Logger configs
+│   │   ├── controllers/    # Business Logic
+│   │   ├── middleware/     # Auth & Error handling
+│   │   ├── models/         # Mongoose Schemas
+│   │   └── utils/          # Helpers (Tokens, Wrappers)
+└── docker-compose.yml      # Service Orchestration
+```
+
+---
+
+## 👨‍💻 Author
+**Internship Assignment Submission**  
+Built with focus on Production Readiness, Security, and Scalability.

@@ -22,8 +22,8 @@ const RegisterPage = () => {
         setLoading(true);
 
         try {
-            const res = await api.post('/auth/register', { name, email, password });
-            login(res.data.token, res.data);
+            const { data } = await api.post('/auth/register', { name, email, password });
+            login(data.token, data);
         } catch (err) {
             let errorMessage = 'Registration failed';
 

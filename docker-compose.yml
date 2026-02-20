@@ -8,8 +8,9 @@ services:
     environment:
       - NODE_ENV=production
       - PORT=5000
-      - MONGO_URI=mongodb://mongo:27017/internship_assignment
+      - MONGO_URI=mongodb://admin:password@mongo:27017/internship_assignment?authSource=admin
       - JWT_SECRET=supersecretkey_change_me_in_production
+      - JWT_REFRESH_SECRET=refreshsecretkey_change_me_in_production
       - REDIS_URL=redis://redis:6379
     depends_on:
       - mongo
@@ -28,6 +29,9 @@ services:
 
   mongo:
     image: mongo:7
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: password
     ports:
       - '27017:27017'
     volumes:

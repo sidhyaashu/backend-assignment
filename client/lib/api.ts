@@ -21,7 +21,16 @@ api.interceptors.request.use(
 );
 
 api.interceptors.response.use(
-    (response) => response,
+    (response) => {
+        // Automatically unwrap the standardized response wrapper if it exists
+        if (response.data && response.data.success && response.data.data !== undefined) {
+            return {
+                ...response,
+                data: response.data.data
+            };
+        }
+        return response;
+    },
     (error) => {
         if (error.response && error.response.status === 401) {
             localStorage.removeItem('token');

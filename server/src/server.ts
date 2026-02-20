@@ -5,6 +5,7 @@ dotenv.config();
 
 import cors from 'cors';
 import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
 import mongoSanitize from 'express-mongo-sanitize';
 import rateLimit from 'express-rate-limit';
 import morgan from 'morgan';
@@ -12,6 +13,7 @@ import swaggerUi from 'swagger-ui-express';
 import connectDB from './config/db';
 import authRoutes from './routes/authRoutes';
 import productRoutes from './routes/productRoutes';
+import adminRoutes from './routes/adminRoutes';
 import { notFound, errorHandler } from './middleware/errorMiddleware';
 import logger from './config/logger';
 import specs from './config/swagger';
@@ -22,7 +24,8 @@ connectDB();
 const app = express();
 
 app.use(express.json());
-app.use(cors());
+app.use(cors({ credentials: true, origin: process.env.CLIENT_URL || '*' }));
+app.use(cookieParser());
 app.use(helmet());
 app.use(mongoSanitize());
 
@@ -43,6 +46,7 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(specs));
 // API Routes
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/products', productRoutes);
+app.use('/api/v1/admin', adminRoutes);
 
 // Health check
 app.get('/', (_req, res) => {

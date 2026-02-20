@@ -20,8 +20,8 @@ const LoginPage = () => {
         setLoading(true);
 
         try {
-            const res = await api.post('/auth/login', { email, password });
-            login(res.data.token, res.data);
+            const { data } = await api.post('/auth/login', { email, password });
+            login(data.token, data);
         } catch (err: any) {
             if (err.response && err.response.data && err.response.data.message) {
                 setError(err.response.data.message);
