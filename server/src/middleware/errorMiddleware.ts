@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import logger from '../config/logger';
 
 export const notFound = (req: Request, res: Response, next: NextFunction) => {
     const error = new Error(`Not Found - ${req.originalUrl}`);
@@ -6,7 +7,7 @@ export const notFound = (req: Request, res: Response, next: NextFunction) => {
     next(error);
 };
 
-export const errorHandler = (err: any, req: Request, res: Response, next: NextFunction) => {
+export const errorHandler = (err: any, req: Request, res: Response, _next: NextFunction) => {
     let statusCode = res.statusCode === 200 ? 500 : res.statusCode;
     let message = err.message;
 
@@ -30,9 +31,29 @@ export const errorHandler = (err: any, req: Request, res: Response, next: NextFu
             .join(', ');
     }
 
-    res.status(statusCode);
-    res.json({
+    // JWT errors
+    if (err.name === 'JsonWebTokenError') {
+        statusCode = 401;
+        message = 'Invalid token';
+    }
+
+    if (err.name === 'TokenExpiredError') {
+        statusCode = 401;
+        message = 'Token expired, please login again';
+    }
+
+    // Log server errors
+    if (statusCode >= 500) {
+        logger.error(`${statusCode} - ${message} - ${req.originalUrl} - ${req.method}`);
+    } else {
+        logger.warn(`${statusCode} - ${message} - ${req.originalUrl} - ${req.method}`);
+    }
+
+    // Standardized error response format
+    res.status(statusCode).json({
+        success: false,
         message,
-        stack: process.env.NODE_ENV === 'production' ? null : err.stack,
+        data: null,
+        error: process.env.NODE_ENV === 'production' ? null : err.stack,
     });
 };

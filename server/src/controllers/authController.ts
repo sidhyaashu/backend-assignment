@@ -1,21 +1,22 @@
 import { Request, Response, NextFunction } from 'express';
 import User from '../models/User';
 import generateToken from '../utils/generateToken';
+import { sendResponse } from '../utils/apiResponse';
 import { z } from 'zod';
 
 const registerSchema = z.object({
-    name: z.string().min(2),
-    email: z.string().email(),
-    password: z.string().min(6),
+    name: z.string().min(2, 'Name must be at least 2 characters'),
+    email: z.string().email('Invalid email format'),
+    password: z.string().min(6, 'Password must be at least 6 characters'),
 });
 
 const loginSchema = z.object({
-    email: z.string().email(),
+    email: z.string().email('Invalid email format'),
     password: z.string(),
 });
 
 // @desc    Register a new user
-// @route   POST /api/auth/register
+// @route   POST /api/v1/auth/register
 // @access  Public
 export const registerUser = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
@@ -35,14 +36,10 @@ export const registerUser = async (req: Request, res: Response, next: NextFuncti
             throw new Error('User already exists');
         }
 
-        const user = await User.create({
-            name,
-            email,
-            password,
-        });
+        const user = await User.create({ name, email, password });
 
         if (user) {
-            res.status(201).json({
+            sendResponse(res, 201, 'User registered successfully', {
                 _id: user._id,
                 name: user.name,
                 email: user.email,
@@ -59,7 +56,7 @@ export const registerUser = async (req: Request, res: Response, next: NextFuncti
 };
 
 // @desc    Auth user & get token
-// @route   POST /api/auth/login
+// @route   POST /api/v1/auth/login
 // @access  Public
 export const loginUser = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
@@ -75,7 +72,7 @@ export const loginUser = async (req: Request, res: Response, next: NextFunction)
         const user = await User.findOne({ email });
 
         if (user && (await user.matchPassword(password))) {
-            res.json({
+            sendResponse(res, 200, 'Login successful', {
                 _id: user._id,
                 name: user.name,
                 email: user.email,

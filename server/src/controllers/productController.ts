@@ -1,36 +1,84 @@
 import { Request, Response, NextFunction } from 'express';
 import Product from '../models/Product';
+import { sendResponse } from '../utils/apiResponse';
+import redisClient from '../config/redis';
+import logger from '../config/logger';
 import { z } from 'zod';
 
 const productSchema = z.object({
-    name: z.string().min(1),
-    description: z.string().min(1),
-    price: z.number().positive(),
-    category: z.string().min(1),
-    stock: z.number().int().nonnegative(),
+    name: z.string().min(1, 'Product name is required'),
+    description: z.string().min(1, 'Description is required'),
+    price: z.number().positive('Price must be positive'),
+    category: z.string().min(1, 'Category is required'),
+    stock: z.number().int().nonnegative('Stock cannot be negative'),
 });
 
+const PRODUCTS_CACHE_KEY = 'products:all';
+const CACHE_TTL = 60 * 5; // 5 minutes in seconds
+
+// Helper to invalidate products cache
+const invalidateProductsCache = async () => {
+    if (redisClient) {
+        try {
+            await redisClient.del(PRODUCTS_CACHE_KEY);
+            logger.info('Products cache invalidated');
+        } catch (err: any) {
+            logger.warn(`Cache invalidation failed: ${err.message}`);
+        }
+    }
+};
+
 // @desc    Fetch all products
-// @route   GET /api/products
+// @route   GET /api/v1/products
 // @access  Public
 export const getProducts = async (req: Request, res: Response, next: NextFunction) => {
     try {
+        // Try cache first
+        if (redisClient) {
+            const cached = await redisClient.get(PRODUCTS_CACHE_KEY);
+            if (cached) {
+                logger.info('Products served from Redis cache');
+                return sendResponse(res, 200, 'Products retrieved successfully (cached)', JSON.parse(cached));
+            }
+        }
+
         const products = await Product.find({});
-        res.json(products);
+
+        // Store in cache
+        if (redisClient) {
+            await redisClient.setex(PRODUCTS_CACHE_KEY, CACHE_TTL, JSON.stringify(products));
+        }
+
+        sendResponse(res, 200, 'Products retrieved successfully', products);
     } catch (error) {
         next(error);
     }
 };
 
 // @desc    Fetch single product
-// @route   GET /api/products/:id
+// @route   GET /api/v1/products/:id
 // @access  Public
 export const getProductById = async (req: Request, res: Response, next: NextFunction) => {
     try {
+        const cacheKey = `product:${req.params.id}`;
+
+        // Try cache first
+        if (redisClient) {
+            const cached = await redisClient.get(cacheKey);
+            if (cached) {
+                logger.info(`Product ${req.params.id} served from Redis cache`);
+                return sendResponse(res, 200, 'Product retrieved successfully (cached)', JSON.parse(cached));
+            }
+        }
+
         const product = await Product.findById(req.params.id);
 
         if (product) {
-            res.json(product);
+            // Store single product in cache
+            if (redisClient) {
+                await redisClient.setex(cacheKey, CACHE_TTL, JSON.stringify(product));
+            }
+            sendResponse(res, 200, 'Product retrieved successfully', product);
         } else {
             res.status(404);
             throw new Error('Product not found');
@@ -41,7 +89,7 @@ export const getProductById = async (req: Request, res: Response, next: NextFunc
 };
 
 // @desc    Create a product
-// @route   POST /api/products
+// @route   POST /api/v1/products
 // @access  Private/Admin
 export const createProduct = async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -64,14 +112,18 @@ export const createProduct = async (req: Request, res: Response, next: NextFunct
         });
 
         const createdProduct = await product.save();
-        res.status(201).json(createdProduct);
+
+        // Invalidate the products list cache
+        await invalidateProductsCache();
+
+        sendResponse(res, 201, 'Product created successfully', createdProduct);
     } catch (error) {
         next(error);
     }
 };
 
 // @desc    Update a product
-// @route   PUT /api/products/:id
+// @route   PUT /api/v1/products/:id
 // @access  Private/Admin
 export const updateProduct = async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -84,10 +136,17 @@ export const updateProduct = async (req: Request, res: Response, next: NextFunct
             product.description = description || product.description;
             product.price = price || product.price;
             product.category = category || product.category;
-            product.stock = stock || product.stock;
+            product.stock = stock !== undefined ? stock : product.stock;
 
             const updatedProduct = await product.save();
-            res.json(updatedProduct);
+
+            // Invalidate both the list and individual product caches
+            await invalidateProductsCache();
+            if (redisClient) {
+                await redisClient.del(`product:${req.params.id}`);
+            }
+
+            sendResponse(res, 200, 'Product updated successfully', updatedProduct);
         } else {
             res.status(404);
             throw new Error('Product not found');
@@ -98,7 +157,7 @@ export const updateProduct = async (req: Request, res: Response, next: NextFunct
 };
 
 // @desc    Delete a product
-// @route   DELETE /api/products/:id
+// @route   DELETE /api/v1/products/:id
 // @access  Private/Admin
 export const deleteProduct = async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -106,7 +165,14 @@ export const deleteProduct = async (req: Request, res: Response, next: NextFunct
 
         if (product) {
             await Product.deleteOne({ _id: product._id });
-            res.json({ message: 'Product removed' });
+
+            // Invalidate both the list and individual product caches
+            await invalidateProductsCache();
+            if (redisClient) {
+                await redisClient.del(`product:${req.params.id}`);
+            }
+
+            sendResponse(res, 200, 'Product removed successfully');
         } else {
             res.status(404);
             throw new Error('Product not found');

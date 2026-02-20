@@ -1,14 +1,22 @@
 import express from 'express';
 import dotenv from 'dotenv';
+
+dotenv.config();
+
 import cors from 'cors';
 import helmet from 'helmet';
+import mongoSanitize from 'express-mongo-sanitize';
+import rateLimit from 'express-rate-limit';
+import morgan from 'morgan';
+import swaggerUi from 'swagger-ui-express';
 import connectDB from './config/db';
 import authRoutes from './routes/authRoutes';
 import productRoutes from './routes/productRoutes';
 import { notFound, errorHandler } from './middleware/errorMiddleware';
+import logger from './config/logger';
+import specs from './config/swagger';
 
-dotenv.config();
-
+// Connect to DB after env is loaded
 connectDB();
 
 const app = express();
@@ -16,19 +24,37 @@ const app = express();
 app.use(express.json());
 app.use(cors());
 app.use(helmet());
+app.use(mongoSanitize());
 
+if (process.env.NODE_ENV === 'development') {
+    app.use(morgan('dev'));
+}
+
+const limiter = rateLimit({
+    windowMs: 10 * 60 * 1000, // 10 minutes
+    max: 100,
+    message: { success: false, message: 'Too many requests, please try again later.', data: null, error: 'RATE_LIMIT_EXCEEDED' },
+});
+app.use(limiter);
+
+// API Documentation
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(specs));
+
+// API Routes
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/products', productRoutes);
+
+// Health check
+app.get('/', (_req, res) => {
+    res.json({ success: true, message: 'API is running...', version: 'v1' });
+});
 
 app.use(notFound);
 app.use(errorHandler);
 
-app.get('/', (req, res) => {
-    res.send('API is running...');
-});
-
 const PORT = process.env.PORT || 5000;
 
 app.listen(PORT, () => {
-    console.log(`Server running in ${process.env.NODE_ENV} mode on port ${PORT}`);
+    logger.info(`Server running in ${process.env.NODE_ENV} mode on port ${PORT}`);
+    logger.info(`Swagger docs: http://localhost:${PORT}/api-docs`);
 });
