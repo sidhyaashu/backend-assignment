@@ -59,7 +59,8 @@ The easiest way to see the full architecture in action.
 
 ```bash
 # 1. Clone and navigate to the project
-cd backend-internship-20-feb
+git clone https://github.com/sidhyaashu/backend-assignment.git
+cd backend-assignment
 
 # 2. Build and start all services (Client, Server, Mongo, Redis)
 docker-compose up --build

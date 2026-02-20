@@ -29,9 +29,11 @@ app.use(cookieParser());
 app.use(helmet());
 app.use(mongoSanitize());
 
-if (process.env.NODE_ENV === 'development') {
-    app.use(morgan('dev'));
-}
+// Request logging
+const stream = {
+    write: (message: string) => logger.info(message.trim()),
+};
+app.use(morgan(':method :url :status :res[content-length] - :response-time ms', { stream }));
 
 const limiter = rateLimit({
     windowMs: 10 * 60 * 1000, // 10 minutes

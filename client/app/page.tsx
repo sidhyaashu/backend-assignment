@@ -36,7 +36,7 @@ export default function Home() {
               <Link href="/login">
                 <Button size="lg" className="w-full sm:w-auto">Get Started</Button>
               </Link>
-              <Link href="https://github.com" target="_blank">
+              <Link href="https://github.com/sidhyaashu/backend-assignment.com" target="_blank">
                 <Button variant="secondary" size="lg" className="w-full sm:w-auto">View Code</Button>
               </Link>
             </>
